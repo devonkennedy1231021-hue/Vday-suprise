@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Will You Be My Valentine?</title>
+  <style>
+    :root {
+      --bg: #ffe6ee;
+      --accent: #ff5c8a;
+    }
+    html,body { height:100%; margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--bg); }
+    body { text-align:center; position:relative; overflow-x:hidden; }
+
+    section { min-height:100vh; padding:40px 20px; display:none; box-sizing:border-box; }
+    section.active { display:block; }
+
+    button {
+      padding: 12px 22px;
+      margin: 10px;
+      font-size: 18px;
+      border-radius: 25px;
+      border: none;
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+    }
+
+    /* Hearts (buttons styled as transparent) */
+    .heart {
+      position: absolute;
+      font-size: 28px;
+      pointer-events: auto;
+      z-index: 20;
+      will-change: transform, opacity;
+      animation: floatUp 3s linear forwards;
+      user-select: none;
+      background: transparent;
+      border: none;
+      padding: 0;
+      line-height: 1;
+      display: inline-block;
+    }
+    .heart:focus {
+      outline: 3px solid rgba(255,92,138,0.6);
+      border-radius: 6px;
+    }
+
+    @keyframes floatUp {
+      from { transform: translateY(0); opacity: 1; }
+      to   { transform: translateY(-120vh); opacity: 0; }
+    }
+
+    /* Run button movement uses transform for smoothness */
+    #runBtn { transition: transform 160ms ease; position:relative; z-index:5; }
+
+    /* Celebration */
+    #celebration h1 { margin-top: 40px; font-size:2rem; color: #b2003a; }
+
+    /* Respect reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .heart { animation: none; opacity: 1; }
+      #runBtn { transition: none; }
+    }
+
+    /* Focus-visible for keyboard users */
+    :focus { outline: none; }
+    :focus-visible { outline: 3px solid rgba(0,0,0,0.12); }
+
+    /* confetti canvas sits above background but below UI */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+  </style>
+</head>
+<body>
+
+  <section id="game1" class="active" aria-labelledby="game1-title">
+    <h2 id="game1-title">Catch the hearts 💖</h2>
+    <p id="count" aria-live="polite">0 / 5</p>
+    <p style="max-width:700px;margin:0 auto;color:#7a263a;">Click or tap hearts as they float up. Catch 5 to continue.</p>
+  </section>
+
+  <section id="game2" aria-labelledby="game2-title">
+    <h2 id="game2-title">What’s my favorite thing about you?</h2>
+    <div>
+      <button class="answer">Your laugh</button>
+      <button class="answer">Your heart</button>
+      <button class="answer">Everything</button>
+    </div>
+  </section>
+
+  <section id="game3" aria-labelledby="game3-title">
+    <h2 id="game3-title">Catch me if you can 😏</h2>
+    <button id="runBtn" aria-label="Catch me button">Catch me!</button>
+  </section>
+
+  <section id="question" aria-labelledby="question-title">
+    <h2 id="question-title">Will you be my Valentine? ❤️</h2>
+    <div>
+      <button id="yes1">YES</button>
+      <button id="yes2">YES, FOREVER 💍</button>
+    </div>
+  </section>
+
+  <section id="celebration" aria-labelledby="celebration-title">
+    <h1 id="celebration-title">You said YES! 🎉</h1>
+    <p>I choose you forever ❤️</p>
+  </section>
+
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <script>
+    // State
+    let hearts = 0;
+    const TARGET = 5;
+
+    // Sections and navigation state
+    const sections = Array.from(document.querySelectorAll('section'));
+    let current = 1; // index of next section to activate (game1 is index 0 and already active)
+
+    // HEARTS
+    const MAX_ONSCREEN_HEARTS = 30;
+    setInterval(() => {
+      const game1 = document.getElementById('game1');
+      if (!game1.classList.contains('active')) return;
+      const existing = document.querySelectorAll('.heart').length;
+      if (existing >= MAX_ONSCREEN_HEARTS) return;
+
+      const h = document.createElement('button');
+      h.className = 'heart';
+      h.setAttribute('aria-label', 'heart');
+      h.innerText = '❤️';
+      const left = Math.random() * 80 + 5; // 5% - 85%
+      h.style.left = left + 'vw';
+      h.style.bottom = '-4vh';
+
+      const catchHeart = (ev) => {
+        ev.stopPropagation();
+        hearts++;
+        document.getElementById('count').innerText = hearts + ' / ' + TARGET;
+        if (h.parentNode) h.remove();
+        if (hearts >= TARGET) setTimeout(goNext, 150);
+      };
+
+      h.addEventListener('click', catchHeart);
+      h.addEventListener('touchstart', (ev) => { ev.preventDefault(); catchHeart(ev); }, { passive: false });
+
+      h.addEventListener('animationend', () => { if (h.parentNode) h.remove(); });
+
+      document.body.appendChild(h);
+    }, 650);
+
+    // NAVIGATION
+    function goNext() {
+      const active = document.querySelector('.active');
+      if (active) active.classList.remove('active');
+
+      if (current < sections.length) {
+        sections[current].classList.add('active');
+        current++;
+      } else {
+        sections[sections.length - 1].classList.add('active');
+      }
+    }
+
+    // game2 answers
+    document.querySelectorAll('.answer').forEach(btn => btn.addEventListener('click', goNext));
+
+    // run-away button
+    const runBtn = document.getElementById('runBtn');
+    runBtn.addEventListener('mouseover', moveRunBtn);
+    runBtn.addEventListener('touchstart', (e) => { e.preventDefault(); moveRunBtn(); }, { passive: false });
+
+    function moveRunBtn() {
+      const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+      const btnRect = runBtn.getBoundingClientRect();
+      const margin = 16;
+      const minCenter = btnRect.width / 2 + margin;
+      const maxCenter = vw - btnRect.width / 2 - margin;
+      const targetCenter = Math.random() * (maxCenter - minCenter) + minCenter;
+      const currentLeft = btnRect.left + btnRect.width / 2;
+      const shift = targetCenter - currentLeft;
+      runBtn.style.transform = `translateX(${shift}px)`;
+    }
+
+    runBtn.addEventListener('click', () => { runBtn.style.transform = ''; goNext(); });
+
+    // celebration & confetti
+    function celebrate() {
+      const active = document.querySelector('.active');
+      if (active) active.classList.remove('active');
+      document.getElementById('celebration').classList.add('active');
+      startConfetti(1800); // confetti for ~1.8s
+    }
+    document.getElementById('yes1').addEventListener('click', celebrate);
+    document.getElementById('yes2').addEventListener('click', celebrate);
+
+    // SIMPLE CANVAS CONFETTI
+    const canvas = document.getElementById('confettiCanvas');
+    const ctx = canvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiRunning = false;
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function random(min, max) { return Math.random() * (max - min) + min; }
+
+    function spawnConfetti(count) {
+      const colors = ['#ff5c8a','#ffd166','#ff9aa2','#ffb3c6','#c3f0ff','#ff8fab'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: random(0, canvas.width),
+          y: random(-20, canvas.height / 2),
+          vx: random(-2.5, 2.5),
+          vy: random(1, 4),
+          size: random(6, 12),
+          rot: random(0, 360),
+          vr: random(-7,7),
+          color: colors[Math.floor(Math.random() * colors.length)],
+          gravity: random(0.02, 0.08),
+          life: 0,
+          ttl: random(80, 160)
+        });
+      }
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      confettiParticles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.rot += p.vr;
+        p.life++;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot * Math.PI / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.6); // small rectangle
+        ctx.restore();
+      });
+      // remove old
+      confettiParticles = confettiParticles.filter(p => p.life < p.ttl && p.y < canvas.height + 60);
+    }
+
+    let confettiRAF;
+    function confettiLoop() {
+      drawConfetti();
+      if (confettiParticles.length > 0) {
+        confettiRAF = requestAnimationFrame(confettiLoop);
+      } else {
+        confettiRunning = false;
+        cancelAnimationFrame(confettiRAF);
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+      }
+    }
+
+    function startConfetti(durationMs = 1500) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (confettiRunning) return;
+      confettiRunning = true;
+      const bursts = Math.max(3, Math.floor(durationMs / 400));
+      let burstsDone = 0;
+      const burstInterval = setInterval(() => {
+        spawnConfetti(25 + Math.floor(Math.random()*20));
+        burstsDone++;
+        if (burstsDone >= bursts) clearInterval(burstInterval);
+      }, 250);
+
+      confettiLoop();
+      setTimeout(() => {
+        // stop spawning; let existing particles die out
+      }, durationMs);
+    }
+
+    // ensure keyboard interaction works (buttons respond to Enter/Space by default)
+
+  </script>
+</body>
+</html>
